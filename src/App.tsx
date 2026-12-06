@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import Admin from '@/pages/Admin'
+import { salvarLead, supabaseConfigurado } from '@/lib/supabase'
 import { Check, Camera, MessageCircle, ArrowRight, Dumbbell, Flame, HeartPulse } from 'lucide-react'
 
 /* ====== CONFIGURAÇÕES EDITÁVEIS ====== */
-const LINK_GRUPO_WHATSAPP = 'https://chat.whatsapp.com/SEU_LINK_AQUI'
+const LINK_GRUPO_WHATSAPP = 'https://chat.whatsapp.com/LQau9b5Sglb65yEU2FX4xW?s=cl&p=i&iam=2'
 const FOTO_URL = '/isabella.png' // Coloque aqui o link/caminho da sua foto
 const BIO = [
   'Minha paixão pela musculação começou muito cedo. Treino desde os 13 anos e, hoje, aos 27, continuo tendo a hipertrofia como meu principal foco e uma das minhas maiores paixões.',
@@ -43,16 +45,30 @@ function Formulario() {
   const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')
   const [zap, setZap] = useState('')
+  const [site, setSite] = useState('') // campo isca contra robôs; deve ficar vazio
   const [erro, setErro] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
-  function enviar(e: FormEvent) {
+  async function enviar(e: FormEvent) {
     e.preventDefault()
     if (nome.trim().length < 2) return setErro('Informe seu nome.')
     if (!/^\S+@\S+\.\S+$/.test(email)) return setErro('Informe um e-mail válido.')
     if (zap.replace(/\D/g, '').length < 10) return setErro('Informe um WhatsApp válido.')
     setErro('')
-    // Aqui você pode integrar com sua ferramenta de e-mail/CRM.
-    setEnviado(true)
+    setEnviando(true)
+    try {
+      if (supabaseConfigurado) {
+        await salvarLead({ nome, email, whatsapp: zap, site })
+      } else {
+        console.error('Cadastro não salvo: integração com o banco de dados não configurada.')
+      }
+      setEnviado(true)
+      window.location.assign(LINK_GRUPO_WHATSAPP)
+    } catch {
+      setErro('Não conseguimos registrar seus dados agora. Tente novamente em instantes.')
+    } finally {
+      setEnviando(false)
+    }
   }
 
   if (enviado) {
@@ -82,9 +98,10 @@ function Formulario() {
       <input className={campo} placeholder="Seu nome" aria-label="Nome" value={nome} onChange={(e) => setNome(e.target.value)} />
       <input className={campo} type="email" placeholder="Seu melhor e-mail" aria-label="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
       <input className={campo} type="tel" inputMode="numeric" placeholder="(11) 99999-9999" aria-label="WhatsApp" value={zap} onChange={(e) => setZap(mascaraTelefone(e.target.value))} />
+      <input className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" name="site" value={site} onChange={(e) => setSite(e.target.value)} />
       {erro && <p className="text-sm text-orange-300" role="alert">{erro}</p>}
-      <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-500 to-purple-400 px-3 py-4 text-sm min-[380px]:text-base sm:px-6 sm:text-lg font-bold text-white shadow-lg shadow-purple-500/30 transition hover:brightness-110">
-        QUERO DESTRAVAR MEUS RESULTADOS 🍑
+      <button type="submit" disabled={enviando} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-500 to-purple-400 px-3 py-4 text-sm min-[380px]:text-base sm:px-6 sm:text-lg font-bold text-white shadow-lg shadow-purple-500/30 transition hover:brightness-110 disabled:opacity-60">
+        {enviando ? 'ENVIANDO…' : 'QUERO DESTRAVAR MEUS RESULTADOS 🍑'}
       </button>
       <p className="text-center text-xs text-purple-900/50">100% gratuito. Vagas limitadas somente se houver limite real de participantes.</p>
     </form>
@@ -201,6 +218,8 @@ function Pagina() {
 
       <footer className="border-t border-purple-200 py-6 text-center text-sm text-purple-900/50">
         © {new Date().getFullYear()} Isabella Marchiori · Personal Trainer
+        <span className="mx-2">·</span>
+        <Link to="/admin" className="hover:text-purple-700 hover:underline">Painel da administradora</Link>
       </footer>
     </div>
   )
@@ -211,6 +230,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Pagina />} />
+        <Route path="/admin" element={<Admin />} />
       </Routes>
     </BrowserRouter>
   )
